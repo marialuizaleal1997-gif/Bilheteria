@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Pulseiras - Venda Rápida</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #090814;
+            color: #f5f3ff;
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="min-h-dvh flex flex-col">
+
+    <!-- Topo mínimo -->
+    <header class="border-b border-white/10 bg-[#120f24] px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="font-black text-base tracking-wide text-amber-300 shrink-0">🎟️ PULSEIRAS</div>
+            <button type="button" onclick="openLogin()" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-xs font-bold text-cyan-200 truncate">
+                <span id="operatorBadge">Sem login</span> • Trocar
+            </button>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="toggleCurrency()" class="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold text-amber-300">
+                <span id="currencySym">€</span>
+            </button>
+            <button type="button" onclick="openHistory()" class="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold text-white">
+                Caixa (<span id="countBadge">0</span>)
+            </button>
+            <button type="button" onclick="openPresales()" class="px-3 py-1.5 rounded-lg bg-cyan-600 text-xs font-bold text-white">
+                Pré (<span id="presaleBadge">0</span>)
+            </button>
+            <button type="button" onclick="openCourtesies()" class="px-3 py-1.5 rounded-lg bg-fuchsia-600 text-xs font-bold text-white">
+                Cort (<span id="courtesyBadge">0</span>)
+            </button>
+            <button type="button" onclick="openLots()" class="px-3 py-1.5 rounded-lg bg-purple-600 text-xs font-bold text-white">
+                Lotes
+            </button>
+        </div>
+    </header>
+
+    <!-- Tela principal: só venda -->
+    <main class="flex-1 max-w-3xl w-full mx-auto p-4 flex flex-col gap-4">
+        <!-- Pagamento (modo Porta) -->
+        <div id="payRow" class="grid grid-cols-3 gap-2">
+            <button type="button" data-pay="PIX / MBWay" onclick="setPay('PIX / MBWay')" class="pay-btn py-2 rounded-xl text-xs font-bold border">PIX/MBWay</button>
+            <button type="button" data-pay="Cartão" onclick="setPay('Cartão')" class="pay-btn py-2 rounded-xl text-xs font-bold border">Cartão</button>
+            <button type="button" data-pay="Dinheiro" onclick="setPay('Dinheiro')" class="pay-btn py-2 rounded-xl text-xs font-bold border">Dinheiro</button>
+        </div>
+
+        <!-- Pulseiras: toque direto registra -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 gap-3 content-start" id="grid"></section>
+    </main>
+
+    <!-- Modal Caixa / Histórico -->
+    <div id="historyModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-[#141129] border border-white/15 rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-white/10 flex items-center justify-between">
+                <h2 class="font-extrabold text-sm uppercase">Caixa e Entregas</h2>
+                <div class="flex gap-2">
+                    <button type="button" onclick="exportCSV()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-xs font-bold">CSV</button>
+                    <button type="button" onclick="resetSales()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-xs font-bold">Zerar</button>
+                    <button type="button" onclick="closeModals()" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold">X</button>
+                </div>
+            </div>
+            <div class="p-4 grid grid-cols-3 gap-2 text-center border-b border-white/10 text-xs">
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-zinc-400">Porta (€)</div>
+                    <div id="sumRev" class="font-black text-emerald-400 mt-0.5">€ 0,00</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-zinc-400">Pré-Venda</div>
+                    <div id="sumPre" class="font-black text-cyan-300 mt-0.5">0</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2">
+                    <div class="text-zinc-400">Cortesia</div>
+                    <div id="sumCort" class="font-black text-fuchsia-300 mt-0.5">0</div>
+                </div>
+            </div>
+            <div id="historyList" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Modal Lotes -->
+    <div id="lotsModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-[#141129] border border-white/15 rounded-2xl w-full max-w-md overflow-hidden">
+            <div class="p-4 border-b border-white/10 flex items-center justify-between">
+                <h2 class="font-extrabold text-sm uppercase">Lotes de Pulseiras</h2>
+                <button type="button" onclick="closeModals()" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold">X</button>
+            </div>
+            <form onsubmit="saveLot(event)" class="p-4 grid grid-cols-3 gap-2 border-b border-white/10 text-xs">
+                <input id="editLotId" type="hidden">
+                <input id="lotName" required placeholder="Nome" class="col-span-3 bg-black/40 border border-white/15 rounded-lg px-3 py-2">
+                <input id="lotPrice" type="number" step="0.01" min="0" required placeholder="Preço" class="bg-black/40 border border-white/15 rounded-lg px-2 py-2">
+                <input id="lotStock" type="number" min="0" required placeholder="Qtd" class="bg-black/40 border border-white/15 rounded-lg px-2 py-2">
+                <div class="flex gap-1">
+                    <button type="submit" id="saveLotBtn" class="flex-1 bg-purple-600 rounded-lg font-bold py-2">Criar</button>
+                    <button type="button" id="cancelEditLotBtn" onclick="resetLotForm()" class="hidden px-2 bg-white/10 rounded-lg font-bold">X</button>
+                </div>
+            </form>
+            <div id="lotsList" class="p-4 space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Modal Login de Atendente -->
+    <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <form onsubmit="submitLogin(event)" class="bg-[#141129] border border-white/15 rounded-2xl w-full max-w-sm p-5 space-y-3 text-xs">
+            <h2 class="font-extrabold text-sm uppercase text-amber-300">Entrar no Caixa de Pulseiras</h2>
+            <input id="loginName" required placeholder="Nome do atendente (ex: Maria)" class="w-full bg-black/40 border border-white/15 rounded-lg px-3 py-2.5 text-sm">
+            <input id="loginPin" inputmode="numeric" maxlength="6" placeholder="PIN (opcional)" class="w-full bg-black/40 border border-white/15 rounded-lg px-3 py-2 text-sm">
+            <div class="flex gap-2 pt-1">
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-black font-extrabold">Entrar</button>
+                <button type="button" id="closeLoginBtn" onclick="closeModals()" class="px-4 py-2.5 rounded-xl bg-white/10 font-bold">X</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Modal Lista de Pré-Vendas (Excel/CSV) -->
+    <div id="presalesModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-[#141129] border border-white/15 rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden text-xs">
+            <div class="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+                <h2 class="font-extrabold text-sm uppercase text-cyan-300">Lista de Pré-Vendas (CSV / Excel)</h2>
+                <div class="flex items-center gap-2">
+                    <label class="px-2.5 py-1 rounded-lg bg-emerald-600 font-bold cursor-pointer">
+                        Importar CSV
+                        <input type="file" accept=".csv,.txt" onchange="importListCSV(event, 'presales')" class="hidden">
+                    </label>
+                    <button type="button" onclick="closeModals()" class="px-2.5 py-1 rounded-lg bg-white/10 font-bold">X</button>
+                </div>
+            </div>
+            <form onsubmit="addManualGuest(event, 'presales')" class="px-4 py-2.5 bg-white/5 border-b border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="preManualName" required placeholder="Nome completo" class="sm:col-span-5 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-white">
+                <input id="preManualCode" placeholder="Código/Ficha" class="sm:col-span-3 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-white">
+                <input id="preManualQty" type="number" min="1" value="1" class="sm:col-span-2 bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-white text-center">
+                <button type="submit" class="sm:col-span-2 bg-cyan-500 text-black font-extrabold rounded-lg py-1.5">+ Add</button>
+            </form>
+            <div class="px-4 py-2 bg-black/25 border-b border-white/10 text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+                <span>Colunas: <b>Nome;Codigo;Lote;Qtd</b></span>
+                <input id="presaleSearch" oninput="renderGuestList('presales')" placeholder="Buscar nome ou código..." class="bg-black/40 border border-white/15 rounded-lg px-2.5 py-1 text-white w-48">
+            </div>
+            <div id="presalesList" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Lista de Cortesias (Excel/CSV + Manual) -->
+    <div id="courtesiesModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-[#141129] border border-white/15 rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden text-xs">
+            <div class="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+                <h2 class="font-extrabold text-sm uppercase text-fuchsia-300">Lista de Cortesias (CSV / Manual)</h2>
+                <div class="flex items-center gap-2">
+                    <label class="px-2.5 py-1 rounded-lg bg-emerald-600 font-bold cursor-pointer">
+                        Importar CSV
+                        <input type="file" accept=".csv,.txt" onchange="importListCSV(event, 'courtesies')" class="hidden">
+                    </label>
+                    <button type="button" onclick="closeModals()" class="px-2.5 py-1 rounded-lg bg-white/10 font-bold">X</button>
+                </div>
+            </div>
+            <form onsubmit="addManualGuest(event, 'courtesies')" class="px-4 py-2.5 bg-white/5 border-b border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="cortManualName" required placeholder="Nome completo" class="sm:col-span-5 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-white">
+                <input id="cortManualCode" placeholder="Código/Obs" class="sm:col-span-3 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-white">
+                <input id="cortManualQty" type="number" min="1" value="1" class="sm:col-span-2 bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-white text-center">
+                <button type="submit" class="sm:col-span-2 bg-fuchsia-400 text-black font-extrabold rounded-lg py-1.5">+ Add</button>
+            </form>
+            <div class="px-4 py-2 bg-black/25 border-b border-white/10 text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+                <span>Colunas: <b>Nome;Codigo;Lote;Qtd</b></span>
+                <input id="courtesySearch" oninput="renderGuestList('courtesies')" placeholder="Buscar nome ou código..." class="bg-black/40 border border-white/15 rounded-lg px-2.5 py-1 text-white w-48">
+            </div>
+            <div id="courtesiesList" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs"></div>
+
+    <script>
+        const KEY = 'pulseiras_simples_v1';
+        const CLOUD_PROJECT_ID = 'labirinto-pdv';
+        const CLOUD_DOC_URL = `https://firestore.googleapis.com/v1/projects/${CLOUD_PROJECT_ID}/databases/(default)/documents/pulseiras_app/state`;
+        let db = {
+            currency: 'EUR',
+            operator: null,
+            lots: [
+                { id: '1', name: 'Pista', price: 10, stock: 300 },
+                { id: '3', name: 'Pré-Venda', price: 0, stock: 250 },
+                { id: '4', name: 'Cortesia', price: 0, stock: 50 }
+            ],
+            presales: [],
+            courtesies: [],
+            sales: [],
+            updatedAt: 0
+        };
+        let mode = 'Porta';
+        let pay = 'PIX / MBWay';
+        let syncTimer = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const raw = localStorage.getItem(KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    db = { ...db, ...parsed };
+                    db.lots = (db.lots || []).filter(l => l.name.toLowerCase() !== 'vip');
+                }
+            } catch (e) {}
+            mode = 'Porta';
+            setPay('PIX / MBWay');
+            render();
+            if (!db.operator) openLogin(true);
+            pullCloudState(true);
+            syncTimer = setInterval(() => pullCloudState(false), 6000);
+        });
+
+        function save() {
+            db.updatedAt = Date.now();
+            try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
+            pushCloudState();
+        }
+
+        function toFirestoreValue(val) {
+            if (val === null || val === undefined) return { nullValue: null };
+            if (typeof val === 'boolean') return { booleanValue: val };
+            if (typeof val === 'number') return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+            if (typeof val === 'string') return { stringValue: val };
+            if (Array.isArray(val)) return { arrayValue: { values: val.map(toFirestoreValue) } };
+            const fields = {};
+            Object.keys(val).forEach(k => { fields[k] = toFirestoreValue(val[k]); });
+            return { mapValue: { fields } };
+        }
+
+        function fromFirestoreValue(v) {
+            if (!v || typeof v !== 'object') return null;
+            if ('nullValue' in v) return null;
+            if ('booleanValue' in v) return v.booleanValue;
+            if ('integerValue' in v) return Number(v.integerValue);
+            if ('doubleValue' in v) return Number(v.doubleValue);
+            if ('stringValue' in v) return v.stringValue;
+            if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFirestoreValue);
+            if ('mapValue' in v) {
+                const out = {};
+                const fields = v.mapValue.fields || {};
+                Object.keys(fields).forEach(k => { out[k] = fromFirestoreValue(fields[k]); });
+                return out;
+            }
+            return null;
+        }
+
+        async function pushCloudState() {
+            try {
+                const payload = {
+                    fields: {
+                        payloadJson: { stringValue: JSON.stringify({
+                            currency: db.currency,
+                            lots: db.lots,
+                            presales: db.presales,
+                            courtesies: db.courtesies,
+                            sales: db.sales,
+                            updatedAt: db.updatedAt
+                        }) },
+                        updatedAt: { integerValue: String(db.updatedAt || Date.now()) }
+                    }
+                };
+                await fetch(CLOUD_DOC_URL, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (e) {}
+        }
+
+        async function pullCloudState(showMsg = false) {
+            try {
+                const res = await fetch(`${CLOUD_DOC_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const doc = await res.json();
+                const rawJson = doc?.fields?.payloadJson?.stringValue;
+                if (!rawJson) return;
+                const remote = JSON.parse(rawJson);
+                const remoteTs = Number(remote.updatedAt || 0);
+                const localTs = Number(db.updatedAt || 0);
+                if (remoteTs > localTs) {
+                    const keepOperator = db.operator;
+                    db = {
+                        ...db,
+                        currency: remote.currency || db.currency,
+                        lots: Array.isArray(remote.lots) ? remote.lots.filter(l => l.name.toLowerCase() !== 'vip') : db.lots,
+                        presales: Array.isArray(remote.presales) ? remote.presales : db.presales,
+                        courtesies: Array.isArray(remote.courtesies) ? remote.courtesies : db.courtesies,
+                        sales: Array.isArray(remote.sales) ? remote.sales : db.sales,
+                        updatedAt: remoteTs,
+                        operator: keepOperator
+                    };
+                    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
+                    render();
+                    if (!document.getElementById('presalesModal')?.classList.contains('hidden')) renderGuestList('presales');
+                    if (!document.getElementById('courtesiesModal')?.classList.contains('hidden')) renderGuestList('courtesies');
+                    if (showMsg) showToast('Sincronizado com a nuvem!');
+                }
+            } catch (e) {}
+        }
+
+        function fmt(v) {
+            const sym = db.currency === 'BRL' ? 'R$' : '€';
+            return `${sym} ${(Number(v) || 0).toFixed(2).replace('.', ',')}`;
+        }
+
+        function toggleCurrency() {
+            db.currency = db.currency === 'EUR' ? 'BRL' : 'EUR';
+            save();
+            render();
+        }
+
+        function setMode(m) {
+            mode = m;
+            document.querySelectorAll('.mode-btn').forEach(b => {
+                const on = b.dataset.mode === m;
+                b.className = `mode-btn py-2.5 rounded-xl text-xs font-extrabold border ${on ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-zinc-300 border-white/10'}`;
+            });
+            document.getElementById('payRow').classList.toggle('hidden', m !== 'Porta');
+        }
+
+        function setPay(p) {
+            pay = p;
+            document.querySelectorAll('.pay-btn').forEach(b => {
+                const on = b.dataset.pay === p;
+                b.className = `pay-btn py-2 rounded-xl text-xs font-bold border ${on ? 'bg-cyan-400 text-black border-cyan-300' : 'bg-white/5 text-zinc-300 border-white/10'}`;
+            });
+        }
+
+        function quickRegister(id) {
+            if (!db.operator) return openLogin(true);
+            const lot = db.lots.find(x => x.id === id);
+            if (!lot || lot.stock <= 0) return showToast('Sem estoque');
+            lot.stock -= 1;
+            const total = lot.price;
+            const now = new Date();
+            db.sales.unshift({
+                id: Date.now(),
+                time: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                timestamp: now.toISOString(),
+                operator: db.operator.name,
+                mode: 'Porta',
+                pay,
+                items: [{ name: lot.name, qty: 1 }],
+                total
+            });
+            save();
+            render();
+            showToast(`${lot.name} (Porta) registrado!`);
+        }
+
+        function render() {
+            document.getElementById('operatorBadge').textContent = db.operator ? db.operator.name : 'Sem login';
+            document.getElementById('currencySym').textContent = db.currency === 'BRL' ? 'R$' : '€';
+            document.getElementById('countBadge').textContent = db.sales.length;
+            const pendingPresales = (db.presales || []).filter(p => !p.redeemed).length;
+            const pendingCourtesies = (db.courtesies || []).filter(p => !p.redeemed).length;
+            document.getElementById('presaleBadge').textContent = pendingPresales;
+            document.getElementById('courtesyBadge').textContent = pendingCourtesies;
+
+            document.getElementById('grid').innerHTML = db.lots.map(l => `
+                <button type="button" onclick="quickRegister('${l.id}')" ${l.stock <= 0 ? 'disabled' : ''}
+                    class="rounded-2xl p-4 border text-left transition flex flex-col justify-between gap-3 ${l.stock <= 0 ? 'bg-white/5 border-white/10 opacity-45 cursor-not-allowed' : 'bg-[#1a1536] hover:border-amber-400 border-purple-400/35 active:scale-95'}">
+                    <div class="font-extrabold text-base text-white truncate">${l.name}</div>
+                    <div class="flex items-end justify-between gap-2">
+                        <span class="font-black text-lg text-emerald-400">${fmt(l.price)}</span>
+                        <span class="text-xs font-bold text-zinc-300">Est: ${l.stock}</span>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function openPresales() {
+            document.getElementById('presaleSearch').value = '';
+            renderGuestList('presales');
+            document.getElementById('presalesModal').classList.remove('hidden');
+        }
+
+        function openCourtesies() {
+            document.getElementById('courtesySearch').value = '';
+            renderGuestList('courtesies');
+            document.getElementById('courtesiesModal').classList.remove('hidden');
+        }
+
+        function addManualGuest(e, bucket) {
+            e.preventDefault();
+            if (!db.operator) return openLogin(true);
+            const isPre = bucket === 'presales';
+            const nameEl = document.getElementById(isPre ? 'preManualName' : 'cortManualName');
+            const codeEl = document.getElementById(isPre ? 'preManualCode' : 'cortManualCode');
+            const qtyEl = document.getElementById(isPre ? 'preManualQty' : 'cortManualQty');
+            const name = (nameEl?.value || '').trim();
+            if (!name) return;
+            const code = (codeEl?.value || '').trim() || 'MANUAL';
+            const qty = Math.max(1, parseInt(qtyEl?.value || '1', 10) || 1);
+            const lot = isPre ? 'Pré-Venda' : 'Cortesia';
+
+            db[bucket] = db[bucket] || [];
+            db[bucket].unshift({
+                id: `${bucket}_${Date.now()}`,
+                name,
+                code,
+                lot,
+                qty,
+                redeemed: false,
+                redeemedAt: null,
+                redeemedBy: null
+            });
+            save();
+            render();
+            renderGuestList(bucket);
+            nameEl.value = '';
+            codeEl.value = '';
+            qtyEl.value = '1';
+            showToast(`${name} adicionado à lista de ${isPre ? 'Pré-Venda' : 'Cortesia'}!`);
+        }
+
+        function importListCSV(ev, bucket) {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const lines = String(reader.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                if (!lines.length) return showToast('Arquivo vazio');
+                const sep = lines[0].includes(';') ? ';' : ',';
+                const startIdx = /nome|name/i.test(lines[0]) ? 1 : 0;
+                const list = db[bucket] || [];
+                const map = new Map(list.map(p => [`${p.code}|${p.name}`.toLowerCase(), true]));
+                let added = 0;
+                const defaultLot = bucket === 'presales' ? 'Pré-Venda' : 'Cortesia';
+
+                for (let i = startIdx; i < lines.length; i++) {
+                    const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+                    const name = cols[0] || '';
+                    if (!name) continue;
+                    const code = cols[1] || String(i);
+                    const lot = cols[2] || defaultLot;
+                    const qty = Math.max(1, parseInt(cols[3] || '1', 10) || 1);
+                    const key = `${code}|${name}`.toLowerCase();
+                    if (!map.has(key)) {
+                        list.push({ id: `${bucket}_${Date.now()}_${i}`, name, code, lot, qty, redeemed: false, redeemedAt: null, redeemedBy: null });
+                        map.set(key, true);
+                        added++;
+                    }
+                }
+                db[bucket] = list;
+                save();
+                render();
+                renderGuestList(bucket);
+                showToast(`${added} nome(s) importado(s)!`);
+                ev.target.value = '';
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function renderGuestList(bucket) {
+            const isPre = bucket === 'presales';
+            const q = (document.getElementById(isPre ? 'presaleSearch' : 'courtesySearch')?.value || '').trim().toLowerCase();
+            const list = (db[bucket] || []).filter(p => !q || p.name.toLowerCase().includes(q) || String(p.code).toLowerCase().includes(q));
+            const targetId = isPre ? 'presalesList' : 'courtesiesList';
+            document.getElementById(targetId).innerHTML = list.map(p => `
+                <div class="flex items-center justify-between bg-white/5 rounded-xl p-2.5 gap-2 ${p.redeemed ? 'opacity-50' : ''}">
+                    <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${p.name} <span class="${isPre ? 'text-cyan-300' : 'text-fuchsia-300'}">#${p.code}</span></div>
+                        <div class="text-zinc-400">${p.lot} • ${p.qty}x ${p.redeemed ? `• Baixa ${p.redeemedAt || ''} (${p.redeemedBy || ''})` : '• Pendente'}</div>
+                    </div>
+                    ${p.redeemed
+                        ? '<span class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">OK</span>'
+                        : `<button type="button" onclick="redeemGuest('${bucket}', '${p.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-extrabold shrink-0">Dar Baixa</button>`
+                    }
+                </div>
+            `).join('') || '<div class="text-zinc-500 text-center py-4">Nenhum nome na lista</div>';
+        }
+
+        function redeemGuest(bucket, id) {
+            if (!db.operator) return openLogin(true);
+            const p = (db[bucket] || []).find(x => x.id === id);
+            if (!p || p.redeemed) return;
+            const isPre = bucket === 'presales';
+            const now = new Date();
+            const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            p.redeemed = true;
+            p.redeemedAt = time;
+            p.redeemedBy = db.operator.name;
+
+            const lot = db.lots.find(l => l.name.toLowerCase() === String(p.lot).toLowerCase())
+                || db.lots.find(l => l.name.toLowerCase().includes(isPre ? 'pré' : 'cort'))
+                || db.lots[0];
+            if (lot) lot.stock = Math.max(0, (Number(lot.stock) || 0) - p.qty);
+
+            const modeLabel = isPre ? 'Pré-Venda' : 'Cortesia';
+            db.sales.unshift({
+                id: Date.now(),
+                time,
+                timestamp: now.toISOString(),
+                operator: db.operator.name,
+                mode: modeLabel,
+                pay: `Lista #${p.code}`,
+                items: [{ name: `${modeLabel} (${p.name})`, qty: p.qty }],
+                total: 0
+            });
+            save();
+            render();
+            renderGuestList(bucket);
+            showToast(`Baixa de ${p.name} registrada!`);
+        }
+
+        function closeModals() {
+            document.getElementById('historyModal')?.classList.add('hidden');
+            document.getElementById('lotsModal')?.classList.add('hidden');
+            document.getElementById('loginModal')?.classList.add('hidden');
+            document.getElementById('presalesModal')?.classList.add('hidden');
+            document.getElementById('courtesiesModal')?.classList.add('hidden');
+        }
+
+        function importPresalesCSV(ev) {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const lines = String(reader.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                if (!lines.length) return showToast('Arquivo vazio');
+                const sep = lines[0].includes(';') ? ';' : ',';
+                const startIdx = /nome|name/i.test(lines[0]) ? 1 : 0;
+                const map = new Map((db.presales || []).map(p => [String(p.code || p.name).toLowerCase(), p]));
+                let added = 0;
+
+                for (let i = startIdx; i < lines.length; i++) {
+                    const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+                    const name = cols[0] || '';
+                    if (!name) continue;
+                    const code = cols[1] || String(i);
+                    const lot = cols[2] || 'Pré-Venda';
+                    const qty = Math.max(1, parseInt(cols[3] || '1', 10) || 1);
+                    const key = `${code}|${name}`.toLowerCase();
+                    if (!map.has(key)) {
+                        db.presales.push({ id: `pre_${Date.now()}_${i}`, name, code, lot, qty, redeemed: false, redeemedAt: null, redeemedBy: null });
+                        map.set(key, true);
+                        added++;
+                    }
+                }
+                save();
+                render();
+                renderPresalesList();
+                showToast(`${added} pré-venda(s) importada(s)!`);
+                ev.target.value = '';
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function renderPresalesList() {
+            const q = (document.getElementById('presaleSearch')?.value || '').trim().toLowerCase();
+            const list = (db.presales || []).filter(p => !q || p.name.toLowerCase().includes(q) || String(p.code).toLowerCase().includes(q));
+            document.getElementById('presalesList').innerHTML = list.map(p => `
+                <div class="flex items-center justify-between bg-white/5 rounded-xl p-2.5 gap-2 ${p.redeemed ? 'opacity-50' : ''}">
+                    <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${p.name} <span class="text-cyan-300">#${p.code}</span></div>
+                        <div class="text-zinc-400">${p.lot} • ${p.qty}x ${p.redeemed ? `• Entregue ${p.redeemedAt || ''} (${p.redeemedBy || ''})` : '• Pendente'}</div>
+                    </div>
+                    ${p.redeemed
+                        ? '<span class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">OK</span>'
+                        : `<button type="button" onclick="redeemPresale('${p.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-extrabold shrink-0">Entregar</button>`
+                    }
+                </div>
+            `).join('') || '<div class="text-zinc-500 text-center py-4">Nenhuma pré-venda importada</div>';
+        }
+
+        function redeemPresale(id) {
+            if (!db.operator) return openLogin(true);
+            const p = (db.presales || []).find(x => x.id === id);
+            if (!p || p.redeemed) return;
+            const now = new Date();
+            const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            p.redeemed = true;
+            p.redeemedAt = time;
+            p.redeemedBy = db.operator.name;
+
+            const lot = db.lots.find(l => l.name.toLowerCase() === String(p.lot).toLowerCase()) || db.lots[0];
+            if (lot) lot.stock = Math.max(0, (Number(lot.stock) || 0) - p.qty);
+
+            db.sales.unshift({
+                id: Date.now(),
+                time,
+                timestamp: now.toISOString(),
+                operator: db.operator.name,
+                mode: 'Pré-Venda',
+                pay: `Lista #${p.code}`,
+                items: [{ name: `${p.lot} (${p.name})`, qty: p.qty }],
+                total: 0
+            });
+            save();
+            render();
+            renderPresalesList();
+            showToast(`Pré-venda de ${p.name} entregue!`);
+        }
+
+        function closeModals() {
+            document.getElementById('historyModal')?.classList.add('hidden');
+            document.getElementById('lotsModal')?.classList.add('hidden');
+            document.getElementById('loginModal')?.classList.add('hidden');
+            document.getElementById('presalesModal')?.classList.add('hidden');
+        }
+
+        function openHistory() {
+            const door = db.sales.filter(s => s.mode === 'Porta');
+            const pre = db.sales.filter(s => s.mode === 'Pré-Venda').reduce((a, s) => a + s.items.reduce((b, i) => b + i.qty, 0), 0);
+            const cort = db.sales.filter(s => s.mode === 'Cortesia').reduce((a, s) => a + s.items.reduce((b, i) => b + i.qty, 0), 0);
+            document.getElementById('sumRev').textContent = fmt(door.reduce((a, s) => a + s.total, 0));
+            document.getElementById('sumPre').textContent = pre;
+            document.getElementById('sumCort').textContent = cort;
+            document.getElementById('historyList').innerHTML = db.sales.map(s => `
+                <div class="flex items-center justify-between bg-white/5 rounded-xl p-2.5 gap-2">
+                    <div><b>${s.time}</b> • <span class="text-cyan-300 font-bold">${s.operator || 'Atendente'}</span> • ${s.mode} • ${s.items.map(i => `${i.qty}x ${i.name}`).join(', ')}</div>
+                    <span class="font-black text-emerald-400 shrink-0">${fmt(s.total)}</span>
+                </div>
+            `).join('') || '<div class="text-zinc-500 text-center py-4">Sem registros</div>';
+            document.getElementById('historyModal').classList.remove('hidden');
+        }
+
+        function openLots() {
+            resetLotForm();
+            document.getElementById('lotsList').innerHTML = db.lots.map(l => `
+                <div class="flex items-center justify-between bg-white/5 rounded-xl p-2.5 gap-2">
+                    <div><b>${l.name}</b> (${fmt(l.price)}) • Est: ${l.stock}</div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="editLot('${l.id}')" class="px-2 py-1 rounded bg-amber-400 text-black font-bold">Editar</button>
+                        <button type="button" onclick="addStock('${l.id}', 50)" class="px-2 py-1 rounded bg-emerald-600 font-bold">+50</button>
+                    </div>
+                </div>
+            `).join('');
+            document.getElementById('lotsModal').classList.remove('hidden');
+        }
+
+        function editLot(id) {
+            const l = db.lots.find(x => x.id === id);
+            if (!l) return;
+            document.getElementById('editLotId').value = l.id;
+            document.getElementById('lotName').value = l.name;
+            document.getElementById('lotPrice').value = l.price;
+            document.getElementById('lotStock').value = l.stock;
+            document.getElementById('saveLotBtn').textContent = 'Salvar';
+            document.getElementById('cancelEditLotBtn').classList.remove('hidden');
+        }
+
+        function resetLotForm() {
+            document.getElementById('editLotId').value = '';
+            document.getElementById('lotName').value = '';
+            document.getElementById('lotPrice').value = '';
+            document.getElementById('lotStock').value = '';
+            document.getElementById('saveLotBtn').textContent = 'Criar';
+            document.getElementById('cancelEditLotBtn').classList.add('hidden');
+        }
+
+        function saveLot(e) {
+            e.preventDefault();
+            const id = document.getElementById('editLotId').value;
+            const name = document.getElementById('lotName').value.trim();
+            const price = parseFloat(document.getElementById('lotPrice').value) || 0;
+            const stock = parseInt(document.getElementById('lotStock').value, 10) || 0;
+            if (!name) return;
+
+            if (id) {
+                const l = db.lots.find(x => x.id === id);
+                if (l) { l.name = name; l.price = price; l.stock = stock; }
+            } else {
+                db.lots.push({ id: String(Date.now()), name, price, stock });
+            }
+            save();
+            render();
+            openLots();
+            showToast(id ? 'Lote atualizado!' : 'Lote criado!');
+        }
+
+        function openLogin(force = false) {
+            document.getElementById('loginName').value = db.operator?.name || '';
+            document.getElementById('loginPin').value = '';
+            document.getElementById('closeLoginBtn').classList.toggle('hidden', force && !db.operator);
+            document.getElementById('loginModal').classList.remove('hidden');
+        }
+
+        function submitLogin(e) {
+            e.preventDefault();
+            const name = (document.getElementById('loginName')?.value || '').trim();
+            const pin = (document.getElementById('loginPin')?.value || '').trim();
+            if (!name) return;
+            db.operator = { name, pin };
+            save();
+            render();
+            closeModals();
+            showToast(`Atendente: ${name}`);
+        }
+
+        function addStock(id, n) {
+            const l = db.lots.find(x => x.id === id);
+            if (l) l.stock = (Number(l.stock) || 0) + n;
+            save();
+            render();
+            openLots();
+        }
+
+        function exportCSV() {
+            const rows = ['Hora;Atendente;Tipo;Pagamento;Itens;Total', ...db.sales.map(s =>
+                `${s.time};"${s.operator || 'Atendente'}";${s.mode};${s.pay};"${s.items.map(i => `${i.qty}x ${i.name}`).join(', ')}";${(Number(s.total) || 0).toFixed(2).replace('.', ',')}`
+            )];
+            const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'pulseiras.csv';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 500);
+        }
+
+        function resetSales() {
+            db.sales = [];
+            save();
+            render();
+            openHistory();
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 1500);
+        }
+    </script>
+</body>
+</html>
