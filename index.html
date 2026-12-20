@@ -763,7 +763,8 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const lines = String(reader.result || '').split(/?
+        const lines = String(reader.result || '').split(/
+?
 /).map(l => l.split(/[;,]/)[0].trim()).filter(Boolean);
         lines.forEach(name => state[currentGuestList].push({ id: String(Date.now() + Math.random()), name, redeemed: false }));
         saveState(true);
